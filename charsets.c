@@ -1,4 +1,4 @@
-/* $Id: charsets.c,v 1.107 2024/12/05 00:38:44 tom Exp $ */
+/* $Id: charsets.c,v 1.108 2025/12/02 00:55:36 tom Exp $ */
 
 /*
  * Test character-sets (e.g., SCS control, DECNRCM mode)
@@ -240,7 +240,7 @@ append_sgr(char *buffer, int used, const char *sgr_string)
 }
 
 static void
-send32(int row, int upper, const char *not11)
+send32(int row, int upper, const char *not11, int ok_GL)
 {
   int col;
   int used = 0;
@@ -277,7 +277,7 @@ send32(int row, int upper, const char *not11)
   }
   for (col = 0; col <= 31; col++) {
     char ch = (char) (row * 32 + upper + col);
-    if (not11 != NULL && hilite_not11) {
+    if (not11 != NULL && hilite_not11 && (ok_GL || upper)) {
       const char *p;
       int found = 0;
       for (p = not11; *p; ++p) {
@@ -517,7 +517,7 @@ tst_vt100_charsets(MENU_ARGS)
         scs(g, (int) tbl->final[0]);
         for (i = 1; i <= 3; i++) {
           cup(row + i, 10 + 38 * g);
-          send32(i, 0, tbl->not11);
+          send32(i, 0, tbl->not11, 1);
         }
         if (set_nrc != scs_national)
           decnrcm(scs_national);
@@ -561,7 +561,7 @@ tst_shift_in_out(MENU_ARGS)
     esc(scs_params(buffer, cset));
     for (i = 1; i <= 3; i++) {
       cup(row + i, 10);
-      send32(i, 0, tbl->not11);
+      send32(i, 0, tbl->not11, cset || (tbl->cs_type < 2));
     }
     scs(cset, 'B');
   }
@@ -618,7 +618,7 @@ tst_vt220_locking(MENU_ARGS)
         esc(table[cset].code);
       }
       cup(row + i, 5);
-      send32(i, 0, map_gl ? tbl->not11 : NULL);
+      send32(i, 0, map_gl ? tbl->not11 : NULL, map || (tbl->cs_type < 2));
 
       if (table[cset].upper) {
         do_scs(map);
@@ -644,7 +644,7 @@ tst_vt220_locking(MENU_ARGS)
         map_g1_to_gr();
       }
       cup(row + i, 40);
-      send32(i, 128, map_gl ? NULL : tbl->not11);
+      send32(i, 128, map_gl ? NULL : tbl->not11, 1);
     }
     reset_scs(cset);
   }

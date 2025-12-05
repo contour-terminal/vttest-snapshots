@@ -1,4 +1,4 @@
-/* $Id: patchlev.h,v 1.104 2024/12/06 08:41:14 tom Exp $ */
+/* $Id: patchlev.h,v 1.107 2025/12/05 20:46:35 tom Exp $ */
 #define RELEASE 2
 #define PATCHLEVEL 7
-#define PATCH_DATE 20241208
+#define PATCH_DATE 20251205

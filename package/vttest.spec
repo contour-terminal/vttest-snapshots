@@ -1,15 +1,13 @@
 Summary: Test VT100-type terminal
-%define AppProgram vttest
-%define AppPatched 20241208
-%define AppVersion 2.7.%{AppPatched}
-# $XTermId: vttest.spec,v 1.73 2024/12/06 08:41:14 tom Exp $
-Name: %{AppProgram}
-Version: %{AppVersion}
+%global patchdate 20251205
+# $XTermId: vttest.spec,v 1.78 2025/12/05 23:10:17 tom Exp $
+Name: vttest
+Version: 2.7.%{patchdate}
 Release: 1
 License: MIT
 Group: Applications/Development
 URL: https://invisible-island.net/%{name}/
-Source0: https://invisible-island.net/archives/%{name}/%{name}-%{AppPatched}.tgz
+Source0: https://invisible-island.net/archives/%{name}/%{name}-%{patchdate}.tgz
 
 %description
 Vttest is a program designed to test the functionality of a VT100
@@ -26,7 +24,7 @@ can run all menu-items (for a given level) by entering an asterisk, i.e,
 # no need for debugging symbols...
 %define debug_package %{nil}
 
-%setup -q -n %{AppProgram}-%{AppPatched}
+%setup -q -n %{name}-%{patchdate}
 
 %build
 
@@ -45,15 +43,18 @@ make
 
 make install                    DESTDIR=$RPM_BUILD_ROOT
 
-strip $RPM_BUILD_ROOT%{_bindir}/%{AppProgram}
+strip $RPM_BUILD_ROOT%{_bindir}/%{name}
 
 %files
 %defattr(-,root,root)
-%{_prefix}/bin/%{AppProgram}
-%{_mandir}/man1/%{AppProgram}.*
+%{_prefix}/bin/%{name}
+%{_mandir}/man1/%{name}.*
 
 %changelog
 # each patch should add its ChangeLog entries here
+
+* Fri Dec 05 2025 Thomas E. Dickey
+- testing vttest 2.7.20251205-1
 
 * Thu Dec 29 2022 Thomas E. Dickey
 - update URLs

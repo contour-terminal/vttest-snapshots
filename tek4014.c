@@ -1,4 +1,4 @@
-/* $Id: tek4014.c,v 1.22 2024/12/06 21:43:26 tom Exp $ */
+/* $Id: tek4014.c,v 1.27 2025/12/05 21:53:14 tom Exp $ */
 
 #include <vttest.h>
 #include <esc.h>
@@ -18,10 +18,13 @@
 #undef RS
 #undef US
 
+#define ENQ 0x0005
+#define FF  0x000C
 #define GS  0x001D
 #define RS  0x001E
 #define US  0x001F
 
+static float scale = 1.0;
 static char empty[1];
 
 /*
@@ -51,7 +54,109 @@ tek_GIN(void)
 static void
 tek_ALP(void)
 {
-  tprintf("%c", US);
+  put_char(stdout, US);
+}
+
+/*
+ * Decode 2 bytes from a mouse report as a coordinate value.
+ */
+static int
+tek_coord(const char *report, int offset)
+{
+  int hi = FIVEBITS & CharOf(report[offset]);
+  int lo = FIVEBITS & CharOf(report[offset + 1]);
+  return (hi << 5) + lo;
+}
+
+/*
+ * Move to home (lower-left)
+ */
+static void
+tek_home(void)
+{
+  esc("\014");
+}
+
+/*
+ * Move left one column (wraps at margin).
+ */
+static void
+tek_left(void)
+{
+  put_char(stdout, BS);
+}
+
+/*
+ * Move down one row (wraps at margin).
+ */
+static void
+tek_down(void)
+{
+  put_char(stdout, LF);
+}
+
+/*
+ * Get the current cursor position.
+ */
+static void
+tek_get_position(int *ypos, int *xpos)
+{
+  char *report;
+  char buffer[10];
+
+  set_tty_raw(TRUE);
+  set_tty_echo(FALSE);
+
+  sprintf(buffer, "%c%c", ESC, ENQ);
+  put_string(stdout, buffer);
+  report = instr();
+
+  restore_ttymodes();
+
+  *xpos = tek_coord(report, 1);
+  *ypos = tek_coord(report, 3);
+  if (LOG_ENABLED) {
+    fprintf(log_fp, NOTE_STR "position %d,%d\n", *ypos, *xpos);
+    fputs(READ_STR, log_fp);
+    put_string(log_fp, report);
+    fputs("\n", log_fp);
+  }
+}
+
+#define SCALED(n) (int) ((float) (n) * scale)
+
+/*
+ * Obtain the screensize.
+ */
+static void
+tek_get_screensize(void)
+{
+  int y, x;
+  int height, width;
+
+  pause_replay();
+  tek_home();
+  tek_left();
+  tek_get_position(&y, &width);
+
+  tek_home();
+  tek_down();
+  tek_get_position(&height, &x);
+
+  if (width > 0 && height > 0) {
+    float yscale = TEKHEIGHT / (float) height;
+    float xscale = TEKWIDTH / (float) width;
+    scale = xscale > yscale ? xscale : yscale;
+  } else {
+    scale = 1.0;
+  }
+  if (LOG_ENABLED) {
+    fprintf(log_fp, NOTE_STR "screensize %d,%d\n", height, width);
+    fprintf(log_fp, NOTE_STR "scale %.1f\n", scale);
+  }
+
+  tek_home();
+  resume_replay();
 }
 
 /*
@@ -74,17 +179,6 @@ tek_font(int code)
     esc(";");   /* small */
     break;
   }
-}
-
-/*
- * Decode 2 bytes from a mouse report as a coordinate value.
- */
-static int
-tek_coord(const char *report, int offset)
-{
-  int hi = FIVEBITS & CharOf(report[offset]);
-  int lo = FIVEBITS & CharOf(report[offset + 1]);
-  return (hi << 5) + lo;
 }
 
 /*
@@ -130,7 +224,6 @@ log_mouse_click(char *report)
   if (LOG_ENABLED) {
     int new_x = tek_coord(report, 1);
     int new_y = tek_coord(report, 3);
-    fprintf(log_fp, "Report: ");
     if ((report[0] & 0x80) != 0
         && strchr("lmrLMR", report[0] & 0x7f) != NULL) {
       fprintf(log_fp, NOTE_STR "mouse %c", report[0] & 0x7f);
@@ -149,6 +242,7 @@ static int
 tek_clear(MENU_ARGS)
 {
   tek_enable(1);
+  tek_get_screensize();
   esc("\014");
   tek_enable(0);
   return FALSE;
@@ -261,8 +355,8 @@ tek_mouse_lines(MENU_ARGS)
   do {
     strncpy(status, report, (size_t) 5)[5] = 0;
     if (old_x >= 0 && old_y >= 0) {
-      tek_point(0, old_y, old_x);
-      tek_point(1, new_y, new_x);
+      tek_point(0, SCALED(old_y), SCALED(old_x));
+      tek_point(1, SCALED(new_y), SCALED(new_x));
       fflush(stdout);
     }
     old_x = new_x;
