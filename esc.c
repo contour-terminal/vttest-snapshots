@@ -729,7 +729,15 @@ deccolm(int flag)               /* DECCOLM 80/132 Columns */
 void
 deccra(int Pts, int Pl, int Pbs, int Prs, int Pps, int Ptd, int Pld, int Ppd)
 {
-  do_csi("%d;%d;%d;%d;%d;%d;%d;%d;$v",
+  /*
+   * DECCRA takes eight parameters.  The trailing ';' this used to carry made a ninth, empty one:
+   * ECMA-48 6.5.3 counts the sub-strings of a parameter string, so "1;2;" is three parameters and
+   * not two.  It is legal, and a terminal should ignore what it does not use -- but it is also not
+   * what the sequence is, and a terminal that validates its parameter count sees DECCRA arrive with
+   * nine and no DECCRA that takes nine.  Then the copy silently does not happen, which is a hard
+   * thing to see from a test that only says the screen looks wrong.
+   */
+  do_csi("%d;%d;%d;%d;%d;%d;%d;%d$v",
          Pts,   /* top-line border */
          Pl,    /* left-line border */
          Pbs,   /* bottom-line border */

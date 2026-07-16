@@ -359,6 +359,21 @@ enable_logging(const char *pathname)
     log_fp = fopen(my_name, "w");
     if (log_fp == NULL) {
       failed(my_name);
+    } else {
+      /*
+       * Line-buffer the log.  It is written a record at a time and read by people and by test
+       * harnesses, so a record that has happened should be a record that is on disk.  Fully
+       * buffered, it is neither: nothing reaches the file until 4k has accumulated or something
+       * happens to flush it, and only "Wait:"/"Done:", give_up() and menu2() ever do.
+       *
+       * Two consequences, both of which cost more than the buffering saves.  A reader following the
+       * log cannot see what vttest just did, so it cannot tell a terminal that is being tested from
+       * one that has stopped responding.  And an interrupted run loses whatever sat in the buffer:
+       * onbrk()/onterm() longjmp back to the menu without closing the log, so only bye() ever
+       * fclose()s it, and a vttest that is killed leaves a transcript short of the verdicts it
+       * actually produced.  A shorter transcript reports fewer failures, which reads as success.
+       */
+      (void) setvbuf(log_fp, (char *) 0, _IOLBF, (size_t) 0);
     }
   }
 }
